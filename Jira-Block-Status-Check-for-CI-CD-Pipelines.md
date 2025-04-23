@@ -4,9 +4,9 @@ This guide outlines how to integrate **Release Guard** with Jira and your CI/CD 
 
 The setup also supports special cases like **urgent releases**, allowing bypass via controlled mechanisms. Whether you're using GitHub Actions or a generic CI tool, this documentation provides step-by-step instructions to help you secure your release process with minimal manual intervention.
 
-## **1. Jira Setup**
+## 1. Jira Setup
 
-### **1.1 Create the `hidden-pr-url` Field**
+### 1.1 Create the `hidden-pr-url` Field
 
 - **Type:** URL Field (exact name: **`hidden-pr-url`**)
 - **Location:**
@@ -14,7 +14,7 @@ The setup also supports special cases like **urgent releases**, allowing bypass 
     - Name: **`hidden-pr-url`** (lowercase, hyphens)
     - No need to add to screens (can remain hidden).
 
-### **1.2 Set Up Automation *(Clone PR Url to Searchable Field)***
+### 1.2 Set Up Automation (Clone PR Url to Searchable Field)
 
 - **Rule Name:** *"Auto-fill PR URL"* (Can be changed to whatever you prefer)
 - **Trigger:** **`When: Pull request created`** (via GitHub-Jira integration - Code Feature)
@@ -23,11 +23,9 @@ The setup also supports special cases like **urgent releases**, allowing bypass 
     - Value: **`{{pullRequest.url}}`**
 - **No coding required** — works with built-in Jira automation.
 
----
+## 2. CI/CD Pipeline Integration
 
-## **2. CI/CD Pipeline Integration**
-
-### **2.1 Endpoint Usage**
+### 2.1 Endpoint Usage
 
 **Check if an issue is unblocked (using PR URL):**
 
@@ -38,9 +36,9 @@ The setup also supports special cases like **urgent releases**, allowing bypass 
 - **`true`** → Safe to merge (no blockers)
 - **`false`** → Blocked (unresolved dependencies)
 
-### **2.2 Pipeline Examples**
+### 2.2 Pipeline Examples
 
-### **GitHub Actions**
+### GitHub Actions
 
 ```yaml
 - name: Check Block Status
@@ -52,27 +50,29 @@ The setup also supports special cases like **urgent releases**, allowing bypass 
     fi
 ```
 
-### **Generic cURL (Any CI Tool)**
+### Generic cURL (Any CI Tool)
 
 ```bash
+# Using Jira Key
+RESPONSE=$(curl -s "http://release-guard:8080/api/jira/issue/block-status?key=$JIRA_KEY")
+
 # Using PR URL
-RESPONSE=$(curl -s "http://release-guard:8080/api/jira/issue/block-status?pullRequest=$PR_URL")# Using Jira Key
-RESPONSE=$(curl -s "http://release-guard:8080/api/jira/issue/block-status?key=$JIRA_KEY")if [ "$RESPONSE" != "true" ]; then
-  echo "Merge blocked. Check linked Jira issue."
+RESPONSE=$(curl -s "http://release-guard:8080/api/jira/issue/block-status?pullRequest=$PR_URL")
+
+if [ "$RESPONSE" != "true" ]; then
+  echo "❌ Blocked: Linked Jira issue has unresolved dependencies."
   exit 1
 fi
 ```
 
----
+## 3. Special Cases & Best Practices
 
-## **3. Special Cases & Best Practices**
-
-### **3.1 Urgent Issues (Bypass Checks)**
+### 3.1 Urgent Issues (Bypass Checks)
 
 - Prefix Jira key with **`!`** (e.g., **`!PROJ-123`**) → Always returns **`true`**.
 - Use for **critical hotfixes only**.
 
-### **3.2 Error Handling**
+### 3.2 Error Handling
 
 | **Status Code** | **Meaning** | **Action** |
 | --- | --- | --- |
