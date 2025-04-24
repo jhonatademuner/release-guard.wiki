@@ -8,20 +8,32 @@ The setup also supports special cases like **urgent releases**, allowing bypass 
 
 ### 1.1 Create the `hidden-pr-url` Field
 
-- **Type:** URL Field (exact name: **`hidden-pr-url`**)
+- **Type:** URL Field
 - **Location:**
-    - **`Jira Settings`** → **`Issues`** → **`Custom Fields`** → **`Add Field`** → **`URL Field`**
+    - **`Settings`** → **`Work Items`** → **`Custom Fields`** → **`Create Custom Field`** → **`URL Field`**
     - Name: **`hidden-pr-url`** (lowercase, hyphens)
     - No need to add to screens (can remain hidden).
 
-### 1.2 Set Up Automation (Clone PR Url to Searchable Field)
+⚠️ The field name must be exactly **`hidden-pr-url`**. Case-sensitive. This is required for Release Guard to function correctly.
 
-- **Rule Name:** *"Auto-fill PR URL"* (Can be changed to whatever you prefer)
-- **Trigger:** **`When: Pull request created`** (via GitHub-Jira integration - Code Feature)
-- **Action: `Then: Edit issue fields`**
-    - Field: **`hidden-pr-url`**
-    - Value: **`{{pullRequest.url}}`**
-- **No coding required** — works with built-in Jira automation.
+### 1.2 Add field to desired project
+
+- **Location:**
+    - **`Project Settings`** → **`Fields`** → **`Add Field`**
+    - Search for **`hidden-pr-url`** and add it.
+
+### 1.3 Set Up Automation (Clone PR Url to Searchable Field)
+
+- **Location:**
+    - **`Project Settings`** → **`Automation`** → **`Create Rule`**
+    - **Rule Name:** *"Auto-fill PR URL"* (Can be changed to whatever you prefer)
+    - **Trigger:** **`When: Pull request created`** (via GitHub-Jira integration - Code Feature)
+    - **Action: `Then: Edit work item`**
+        - Field: **`hidden-pr-url`**
+        - Value: **`{{pullRequest.url}}`**
+        - PS: **Uncheck the email notification checkbox** (it's really annoying).
+    - **Save the Rule:** Click **`Turn on rule`**.
+    - **No coding required** — works with built-in Jira automation.
 
 ## 2. CI/CD Pipeline Integration
 
@@ -40,6 +52,8 @@ The setup also supports special cases like **urgent releases**, allowing bypass 
 
 ### GitHub Actions
 
+🔐 Make sure your CI has access to the Release Guard API. This endpoint may require authentication depending on your setup.
+
 ```yaml
 - name: Check Block Status
   run: |
@@ -53,11 +67,7 @@ The setup also supports special cases like **urgent releases**, allowing bypass 
 ### Generic cURL (Any CI Tool)
 
 ```bash
-# Using Jira Key
-RESPONSE=$(curl -s "http://release-guard:8080/api/jira/issue/block-status?key=$JIRA_KEY")
-
-# Using PR URL
-RESPONSE=$(curl -s "http://release-guard:8080/api/jira/issue/block-status?pullRequest=$PR_URL")
+RESPONSE=$(curl -s "$RELEASE_GUARD_URL/api/jira/issue/block-status?pullRequest=$PR_URL")
 
 if [ "$RESPONSE" != "true" ]; then
   echo "❌ Blocked: Linked Jira issue has unresolved dependencies."
@@ -69,8 +79,12 @@ fi
 
 ### 3.1 Urgent Issues (Bypass Checks)
 
-- Prefix Jira key with **`!`** (e.g., **`!PROJ-123`**) → Always returns **`true`**.
+- Start the title of a pull request with **`!`** (e.g., **`!Add sync feature`**).
+- Write **`!urgent`** in any part of the pull request body.
+- Create and add a label named **`urgent`** to a pull request.
 - Use for **critical hotfixes only**.
+
+⚠️ Bypassing validations should be tracked and audited. Ensure your team has a clear policy for what qualifies as urgent.
 
 ### 3.2 Error Handling
 
